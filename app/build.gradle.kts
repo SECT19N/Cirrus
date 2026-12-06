@@ -45,7 +45,8 @@ android {
 
 dependencies {
     // Kotlin
-    implementation(libs.kotlin.metadata.jvm)
+    // Hilt's KSP processor ships an older kotlin-metadata-jvm; force a version that reads Kotlin 2.5 metadata
+    ksp(libs.kotlin.metadata.jvm)
     implementation(libs.kotlinx.serialization.json)
 
     // AndroidX core
@@ -94,7 +95,6 @@ dependencies {
 
     // Material Kolor
     implementation(libs.material.kolor)
-    implementation(libs.material.kolor.material3)
 
     // Testing
     testImplementation(libs.junit)

@@ -31,7 +31,6 @@ moshi = "1.15.2"
 
 # UI
 materialKolor = "5.0.1"
-materialKolorM3 = "6.1.0"
 
 # Testing
 junit = "4.13.2"
@@ -90,7 +89,6 @@ moshi-kotlin-codegen = { group = "com.squareup.moshi", name = "moshi-kotlin-code
 
 # Material Kolor
 material-kolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
-material-kolor-material3 = { group = "com.materialkolor", name = "material-kolor-material3", version.ref = "materialKolorM3" }
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }
