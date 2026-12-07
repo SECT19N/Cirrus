@@ -44,6 +44,8 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.work.runtime.ktx)
+
     // Kotlin
     // Hilt's KSP processor ships an older kotlin-metadata-jvm; force a version that reads Kotlin 2.5 metadata
     ksp(libs.kotlin.metadata.jvm)
