@@ -1,8 +1,11 @@
 package dev.section.cirrus.features.nav
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,38 +61,46 @@ fun CirrusFloatingNav(
 ) {
     Row(
         modifier = modifier
+            .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        HorizontalFloatingToolbar(
-            expanded = true,
-            colors = FloatingToolbarDefaults.standardFloatingToolbarColors()
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.Center
         ) {
-            primaryTabs.forEach { tab ->
-                val selected = currentRoute == tab.route
-                ToggleButton(
-                    checked = selected,
-                    onCheckedChange = { if (!selected) onSelectRoute(tab.route) },
-                    shapes = ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.size).copy(
-                        shape = CircleShape,
-                        pressedShape = RoundedCornerShape(8.dp),
-                        checkedShape = CircleShape,
-                    )
-                ) {
-                    Icon(
-                        imageVector = if (selected) tab.selectedIcon else tab.icon,
-                        contentDescription = tab.label,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    if (selected) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1
+            HorizontalFloatingToolbar(
+                expanded = true,
+                colors = FloatingToolbarDefaults.standardFloatingToolbarColors()
+            ) {
+                primaryTabs.forEach { tab ->
+                    val selected = currentRoute == tab.route
+                    ToggleButton(
+                        checked = selected,
+                        onCheckedChange = { if (!selected) onSelectRoute(tab.route) },
+                        shapes = ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.size).copy(
+                            shape = CircleShape,
+                            pressedShape = RoundedCornerShape(8.dp),
+                            checkedShape = CircleShape,
                         )
+                    ) {
+                        Icon(
+                            imageVector = if (selected) tab.selectedIcon else tab.icon,
+                            contentDescription = tab.label,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        AnimatedVisibility(visible = selected) {
+                            Row {
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = tab.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 }
             }
