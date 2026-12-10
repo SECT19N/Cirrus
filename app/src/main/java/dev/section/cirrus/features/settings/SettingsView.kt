@@ -21,6 +21,9 @@ fun SettingsView(contentPadding: PaddingValues) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(text = "Settings", style = MaterialTheme.typography.headlineMedium)
-        Text(text = "Sample: units, theme and notification preferences.", style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = "Sample: units, theme and notification preferences.",
+            style = MaterialTheme.typography.bodyLarge
+        )
     }
 }

@@ -21,6 +21,9 @@ fun MapView(contentPadding: PaddingValues) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(text = "Map", style = MaterialTheme.typography.headlineMedium)
-        Text(text = "Sample: radar and precipitation layers will appear here.", style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = "Sample: radar and precipitation layers will appear here.",
+            style = MaterialTheme.typography.bodyLarge
+        )
     }
 }

@@ -21,6 +21,9 @@ fun TodayView(contentPadding: PaddingValues) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(text = "Today", style = MaterialTheme.typography.headlineMedium)
-        Text(text = "Sample: 18° and partly cloudy. Light breeze this afternoon.", style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = "Sample: 18° and partly cloudy. Light breeze this afternoon.",
+            style = MaterialTheme.typography.bodyLarge
+        )
     }
 }

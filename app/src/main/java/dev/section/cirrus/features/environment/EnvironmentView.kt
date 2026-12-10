@@ -21,6 +21,9 @@ fun EnvironmentView(contentPadding: PaddingValues) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(text = "Sky & Sea", style = MaterialTheme.typography.headlineMedium)
-        Text(text = "Sample: sunrise 07:12, sunset 16:45. Waves 0.8 m.", style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = "Sample: sunrise 07:12, sunset 16:45. Waves 0.8 m.",
+            style = MaterialTheme.typography.bodyLarge
+        )
     }
 }
