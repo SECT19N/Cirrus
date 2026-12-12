@@ -246,7 +246,13 @@ fun HourlyCard(
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (hour.isCurrent) FontWeight.Bold else FontWeight.Normal,
                             )
-                            WeatherIcon(hour.code, hour.isDay, Modifier.size(32.dp))
+                            WeatherIcon(
+                                hour.code,
+                                hour.isDay,
+                                Modifier.size(32.dp),
+                                surface = if (hour.isCurrent) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.surfaceContainer,
+                            )
                             Text(hour.temp, style = MaterialTheme.typography.titleMedium)
                             Text("${hour.rainChance}%", style = MaterialTheme.typography.labelSmall)
                         }

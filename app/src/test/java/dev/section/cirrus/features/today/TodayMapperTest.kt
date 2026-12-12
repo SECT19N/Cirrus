@@ -7,7 +7,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Trimmed from a real WeatherAPI London response: 3 days, with 3 / 1 / 1 hours. */
 class TodayMapperTest {
 
     private val forecast: ForecastDto =
@@ -35,7 +34,6 @@ class TodayMapperTest {
     @Test
     fun hoursStartAtTheCurrentHour() {
         val hours = forecast.toTodayContent().hours
-        // 14:17 local, so the 13:00 slot is dropped and 14:00 is "now"
         assertEquals("2 PM", hours.first().time)
         assertTrue(hours.first().isCurrent)
         assertFalse(hours[1].isCurrent)
@@ -46,7 +44,7 @@ class TodayMapperTest {
     fun daysAreLabelledAndSummarised() {
         val days = forecast.toTodayContent().days
         assertEquals(listOf("Today", "Tomorrow"), days.take(2).map { it.label })
-        assertEquals("Saturday", days[2].label) // 2026-12-12
+        assertEquals("Saturday", days[2].label)
         assertEquals("Gusts 46 km/h · UV 0 · Humidity 83%", days[0].details)
         assertEquals(71, days[0].rainChance)
     }

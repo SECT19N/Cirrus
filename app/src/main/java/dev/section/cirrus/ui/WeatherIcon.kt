@@ -1,11 +1,11 @@
 package dev.section.cirrus.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Color
 import dev.section.cirrus.ui.icons.WeatherIconPalette
 import dev.section.cirrus.ui.icons.cirrusWeatherIcon
 
@@ -14,13 +14,17 @@ fun WeatherIcon(
     code: Int,
     isDay: Boolean,
     modifier: Modifier = Modifier,
-    // Follows the surface the icon sits on: light content color means a dark surface, so use the pastel palette
-    palette: WeatherIconPalette = if (LocalContentColor.current.luminance() > 0.5f) WeatherIconPalette.LightInk
-    else WeatherIconPalette.DarkInk
+    contentDescription: String? = null,
+    surface: Color = MaterialTheme.colorScheme.surfaceContainer,
+    palette: WeatherIconPalette? = null,
 ) {
-    val icon = remember(code, isDay, palette) {
-        cirrusWeatherIcon(code, !isDay, palette)
+    val scheme = MaterialTheme.colorScheme
+    val resolved = palette ?: remember(scheme, surface) {
+        WeatherIconPalette.fromTheme(scheme, surface)
+    }
+    val icon = remember(code, isDay, resolved) {
+        cirrusWeatherIcon(code, !isDay, resolved)
     }
 
-    Image(imageVector = icon, contentDescription = null, modifier = modifier)
+    Image(imageVector = icon, contentDescription = contentDescription, modifier = modifier)
 }

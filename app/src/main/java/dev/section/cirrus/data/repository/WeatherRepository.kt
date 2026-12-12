@@ -10,7 +10,6 @@ import javax.inject.Singleton
 class WeatherRepository @Inject constructor(
     private val api: WeatherApi,
 ) {
-    /** [query] is a city name or "lat,lon". */
     suspend fun getForecast(query: String): Result<ForecastDto> = try {
         Result.success(api.getForecast(query = query, days = 3, aqi = "yes", alerts = "no"))
     } catch (e: CancellationException) {

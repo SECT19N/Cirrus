@@ -1,11 +1,16 @@
 package dev.section.cirrus.ui.icons
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
+import com.materialkolor.hct.Hct
+import com.materialkolor.ktx.from
+import com.materialkolor.ktx.harmonize
+import com.materialkolor.ktx.toColor
 
 data class WeatherIconPalette(
     val sun: Color,
@@ -25,6 +30,38 @@ data class WeatherIconPalette(
     val smoke: Color,
 ) {
     companion object {
+        fun fromTheme(scheme: ColorScheme, surface: Color): WeatherIconPalette {
+            val seed = scheme.primary
+            val surfaceTone = Hct.from(surface).tone
+            val onDark = surfaceTone < 50
+            val lift = if (onDark) 1.0 else -1.0
+            val main = if (onDark) minOf(surfaceTone + 68, 90.0) else maxOf(surfaceTone - 46, 12.0)
+
+            fun tinted(base: Long, tone: Double = main): Color =
+                Hct.from(Color(base).harmonize(seed)).withTone(tone.coerceIn(4.0, 98.0)).toColor()
+
+            fun neutral(chroma: Double, tone: Double = main): Color =
+                Hct.from(seed).withChroma(chroma).withTone(tone.coerceIn(4.0, 98.0)).toColor()
+
+            return WeatherIconPalette(
+                sun = tinted(0xFFFBBF24),
+                ray = tinted(0xFFF59E0B),
+                cloud = neutral(28.0),
+                cloudAlt = neutral(28.0, main + lift * 12),
+                rain = tinted(0xFF38BDF8),
+                snow = neutral(14.0, if (onDark) main + 10 else main),
+                ice = tinted(0xFF22D3EE),
+                bolt = tinted(0xFFFACC15),
+                wind1 = tinted(0xFF38BDF8),
+                wind2 = tinted(0xFF14B8A6),
+                wind3 = tinted(0xFF818CF8),
+                moon = tinted(0xFF8B5CF6),
+                dust = tinted(0xFFFB923C),
+                sand = tinted(0xFFE0B25A),
+                smoke = neutral(6.0),
+            )
+        }
+
         val LightInk = WeatherIconPalette(
             sun = Color(0xFFFBBF24),
             ray = Color(0xFFFDE68A),
