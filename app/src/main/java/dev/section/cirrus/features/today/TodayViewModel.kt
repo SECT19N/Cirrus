@@ -13,13 +13,12 @@ import java.io.IOException
 import javax.inject.Inject
 
 // TODO: replace with the user's saved/GPS location once those exist
-private const val DEFAULT_QUERY = "London"
+private const val DEFAULT_QUERY = "auto:ip"
 
 @HiltViewModel
 class TodayViewModel @Inject constructor(
     private val repository: WeatherRepository,
 ) : ViewModel() {
-
     private val _state = MutableStateFlow<TodayUiState>(TodayUiState.Loading)
     val state: StateFlow<TodayUiState> = _state.asStateFlow()
 
@@ -34,7 +33,8 @@ class TodayViewModel @Inject constructor(
             repository.getForecast(DEFAULT_QUERY)
                 .onSuccess { _state.value = TodayUiState.Success(it.toTodayContent()) }
                 .onFailure {
-                    if (_state.value !is TodayUiState.Success) _state.value = TodayUiState.Error(it.toMessage())
+                    if (_state.value !is TodayUiState.Success) _state.value =
+                        TodayUiState.Error(it.toMessage())
                 }
         }
     }
@@ -45,6 +45,7 @@ class TodayViewModel @Inject constructor(
             401, 403 -> "The weather API key was rejected."
             else -> "The weather service returned an error (${code()})."
         }
+
         else -> "Something went wrong."
     }
 }

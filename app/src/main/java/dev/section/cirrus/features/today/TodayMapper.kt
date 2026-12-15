@@ -1,14 +1,23 @@
 package dev.section.cirrus.features.today
 
+import dev.section.cirrus.data.remote.dto.AstroDto
+import dev.section.cirrus.data.remote.dto.CurrentDto
 import dev.section.cirrus.data.remote.dto.ForecastDayDto
 import dev.section.cirrus.data.remote.dto.ForecastDto
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import dev.section.cirrus.domain.format.asClockLabel
+import dev.section.cirrus.domain.format.asDuration
+import dev.section.cirrus.domain.format.asTemp
+import dev.section.cirrus.domain.format.isMidnight
+import dev.section.cirrus.domain.format.parseClock12h
+import dev.section.cirrus.domain.format.parseClock24h
+import dev.section.cirrus.domain.format.toHourLabel
+import dev.section.cirrus.domain.format.toWeekday
+import dev.section.cirrus.domain.format.toWeekdayShort
 import kotlin.math.roundToInt
 
 private const val HOURS_SHOWN = 24
+private const val UV_SCALE_MAX = 11f
+private const val MINUTES_PER_DAY = 24 * 60
 
 fun ForecastDto.toTodayContent(): TodayContent {
     val days = forecast.forecastDay
@@ -23,7 +32,8 @@ fun ForecastDto.toTodayContent(): TodayContent {
     )
 
     val allHours = days.flatMap { it.hour }
-    val currentIndex = allHours.indexOfLast { it.timeEpoch <= location.localtimeEpoch }.coerceAtLeast(0)
+    val currentIndex =
+        allHours.indexOfLast { it.timeEpoch <= location.localtimeEpoch }.coerceAtLeast(0)
     val hours = allHours.drop(currentIndex).take(HOURS_SHOWN).mapIndexed { index, hour ->
         HourUi(
             epoch = hour.timeEpoch,
@@ -33,6 +43,7 @@ fun ForecastDto.toTodayContent(): TodayContent {
             code = hour.condition.code,
             isDay = hour.isDay == 1,
             isCurrent = index == 0,
+            dayLabel = if (index > 0 && hour.time.isMidnight()) hour.time.toWeekdayShort() else null,
         )
     }
 
@@ -40,6 +51,8 @@ fun ForecastDto.toTodayContent(): TodayContent {
         hero = hero,
         hours = hours,
         days = days.mapIndexed { index, day -> day.toDayUi(index) },
+        stats = current.toStatsUi(),
+        daylight = days.first().astro.toDaylightUi(location.localtime),
     )
 }
 
@@ -61,15 +74,55 @@ private fun ForecastDayDto.toDayUi(index: Int): DayUi {
     )
 }
 
-private fun Double.asTemp(): String = "${roundToInt()}°"
+private fun CurrentDto.toStatsUi(): StatsUi = StatsUi(
+    windSpeed = "${windKph.roundToInt()} km/h",
+    gust = "Gusts ${gustKph.roundToInt()} km/h",
+    windDir = windDir,
+    uv = uv.roundToInt().toString(),
+    uvLevel = uv.toUvLevel(),
+    uvFraction = (uv.toFloat() / UV_SCALE_MAX).coerceIn(0f, 1f),
+    humidity = "$humidity%",
+    dewPoint = dewPointC.asTemp(),
+    pressure = "${pressureMb.roundToInt()} hPa",
+    visibility = "${visKm.roundToInt()} km",
+)
 
-private fun String.toHourLabel(): String {
-    val hour24 = substringAfter(' ').substringBefore(':').toInt()
-    val hour12 = if (hour24 % 12 == 0) 12 else hour24 % 12
-    return "$hour12 ${if (hour24 < 12) "AM" else "PM"}"
+private fun Double.toUvLevel(): String = when (roundToInt()) {
+    in 0..2 -> "Low"
+    in 3..5 -> "Moderate"
+    in 6..7 -> "High"
+    in 8..10 -> "Very high"
+    else -> "Extreme"
 }
 
-private fun Long.toWeekday(): String =
-    SimpleDateFormat("EEEE", Locale.getDefault())
-        .apply { timeZone = TimeZone.getTimeZone("UTC") }
-        .format(Date(this * 1000))
+private fun AstroDto.toDaylightUi(localTime: String): DaylightUi? {
+    val rise = sunrise.parseClock12h() ?: return null
+    val set = sunset.parseClock12h() ?: return null
+    val span = set - rise
+    if (span <= 0) return null
+    val now = localTime.substringAfter(' ').parseClock24h() ?: return null
+    return DaylightUi(
+        sunrise = sunrise.asClockLabel(),
+        sunset = sunset.asClockLabel(),
+        length = span.asDuration(),
+        progress = ((now - rise).toFloat() / span).coerceIn(0f, 1f),
+        moon = toMoonUi(now),
+    )
+}
+
+private fun AstroDto.toMoonUi(now: Int): MoonUi? {
+    val rise = moonrise.parseClock12h()
+    val set = moonset.parseClock12h()
+    val progress = if (rise != null && set != null) {
+        val span = (set - rise + MINUTES_PER_DAY) % MINUTES_PER_DAY
+        val elapsed = (now - rise + MINUTES_PER_DAY) % MINUTES_PER_DAY
+        if (span > 0 && elapsed <= span) elapsed.toFloat() / span else null
+    } else null
+    return MoonUi(
+        phase = moonPhase,
+        illumination = "$moonIllumination%",
+        moonrise = if (rise != null) moonrise.asClockLabel() else "None",
+        moonset = if (set != null) moonset.asClockLabel() else "None",
+        progress = progress,
+    )
+}

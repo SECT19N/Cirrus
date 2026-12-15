@@ -3,6 +3,7 @@ package dev.section.cirrus.features.nav
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -110,6 +111,7 @@ fun CirrusFloatingNav(
             onClick = onSearchClick,
             modifier = Modifier.size(56.dp),
             shape = RoundedCornerShape(18.dp),
+            contentPadding = PaddingValues(0.dp),
             colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -118,6 +120,7 @@ fun CirrusFloatingNav(
             Icon(
                 imageVector = search,
                 contentDescription = "Search Cities",
+                modifier = Modifier.size(20.dp)
             )
         }
     }

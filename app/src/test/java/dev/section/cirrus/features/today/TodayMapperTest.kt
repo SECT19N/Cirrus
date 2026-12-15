@@ -49,6 +49,29 @@ class TodayMapperTest {
         assertEquals(71, days[0].rainChance)
     }
 
+    @Test
+    fun midnightHoursCarryADayLabel() {
+        val hours = forecast.toTodayContent().hours
+        assertEquals(listOf(null, null, "Fri", "Sat"), hours.map { it.dayLabel })
+    }
+
+    @Test
+    fun daylightIsDerivedFromSunTimes() {
+        val daylight = forecast.toTodayContent().daylight!!
+        assertEquals("7:55 AM", daylight.sunrise)
+        assertEquals("3:51 PM", daylight.sunset)
+        assertEquals("7h 56m", daylight.length)
+        assertEquals(0.8025f, daylight.progress, 0.001f)
+    }
+
+    @Test
+    fun moonIsMappedAlongsideTheSun() {
+        val moon = forecast.toTodayContent().daylight!!.moon!!
+        assertEquals("Waxing Crescent", moon.phase)
+        assertEquals("9:53 AM", moon.moonrise)
+        assertEquals("4:52 PM", moon.moonset)
+    }
+
     private companion object {
         val SAMPLE = """
 {

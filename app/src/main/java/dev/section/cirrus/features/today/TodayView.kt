@@ -1,45 +1,71 @@
 package dev.section.cirrus.features.today
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.section.cirrus.ui.CirrusCard
 import dev.section.cirrus.ui.WeatherIcon
+import dev.section.cirrus.ui.icons.air
+import dev.section.cirrus.ui.icons.cirrusWeatherIcon
 import dev.section.cirrus.ui.theme.CirrusTheme
 
 @Composable
@@ -72,7 +98,11 @@ fun TodayScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(state.message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                Text(
+                    state.message,
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center
+                )
                 Button(onClick = onRetry) { Text("Retry") }
             }
 
@@ -94,6 +124,8 @@ fun TodayScreen(
                 )
                 HourlyCard(state.content.hours)
                 ForecastSection(state.content.days)
+                StatsSection(state.content.stats)
+                state.content.daylight?.let { DaylightCard(it) }
             }
         }
     }
@@ -166,7 +198,10 @@ fun ForecastSection(
                                 Text(
                                     "${day.rainChance}%",
                                     style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(
+                                        horizontal = 10.dp,
+                                        vertical = 4.dp
+                                    ),
                                 )
                             }
                             Text(
@@ -189,6 +224,119 @@ fun ForecastSection(
     }
 }
 
+@Composable
+fun StatsSection(stats: StatsUi) {
+    StatsGrid(
+        tiles = listOf(
+            { modifier ->
+                StatTile("Wind", air, modifier) {
+                    Text(stats.windSpeed, style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        "${stats.windDir} · ${stats.gust}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            { modifier ->
+                StatTile("UV Index", cirrusWeatherIcon(1000), modifier) {
+                    Text(stats.uv, style = MaterialTheme.typography.headlineSmall)
+                    Text(stats.uvLevel, style = MaterialTheme.typography.bodySmall)
+                    LinearProgressIndicator(
+                        progress = { stats.uvFraction },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    )
+                }
+            },
+            { modifier ->
+                StatTile("Humidity", cirrusWeatherIcon(1063), modifier) {
+                    Text(stats.humidity, style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        "Dew point ${stats.dewPoint}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            { modifier ->
+                StatTile("Pressure", cirrusWeatherIcon(1009), modifier) {
+                    Text(stats.pressure, style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        "Visibility ${stats.visibility}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+        )
+    )
+}
+
+@Composable
+fun StatsGrid(
+    tiles: List<@Composable (Modifier) -> Unit>
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        tiles.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                pair.forEach { tile ->
+                    tile(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StatTile(
+    title: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    CirrusCard(
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Icon(
+                    icon,
+                    null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Column(content = content)
+        }
+    }
+}
+
 data class HourUi(
     val epoch: Long,
     val time: String,
@@ -197,6 +345,7 @@ data class HourUi(
     val code: Int,
     val isDay: Boolean,
     val isCurrent: Boolean = false,
+    val dayLabel: String? = null,
 )
 
 @Composable
@@ -211,10 +360,8 @@ fun HourlyCard(
         if (currentIndex >= 0) listState.scrollToItem(currentIndex)
     }
 
-    Card(
+    CirrusCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -224,6 +371,7 @@ fun HourlyCard(
 
             LazyRow(
                 state = listState,
+                modifier = Modifier.edgeFade(listState),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(hours, key = { it.epoch }) { hour ->
@@ -242,9 +390,9 @@ fun HourlyCard(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = if (hour.isCurrent) "Now" else hour.time,
+                                text = if (hour.isCurrent) "Now" else hour.dayLabel ?: hour.time,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (hour.isCurrent) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (hour.isCurrent || hour.dayLabel != null) FontWeight.Bold else FontWeight.Normal,
                             )
                             WeatherIcon(
                                 hour.code,
@@ -260,6 +408,224 @@ fun HourlyCard(
                 }
             }
         }
+    }
+}
+
+private fun Modifier.edgeFade(state: LazyListState, width: Dp = 24.dp): Modifier =
+    graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .drawWithContent {
+            drawContent()
+            val fade = width.toPx()
+            if (state.canScrollBackward) {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color.Transparent, Color.Black),
+                        startX = 0f,
+                        endX = fade,
+                    ),
+                    size = Size(fade, size.height),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            if (state.canScrollForward) {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color.Black, Color.Transparent),
+                        startX = size.width - fade,
+                        endX = size.width,
+                    ),
+                    topLeft = Offset(size.width - fade, 0f),
+                    size = Size(fade, size.height),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+        }
+
+@Composable
+fun DaylightCard(
+    daylight: DaylightUi,
+    modifier: Modifier = Modifier,
+) {
+    val track = MaterialTheme.colorScheme.outlineVariant
+    val accent = MaterialTheme.colorScheme.primary
+    val moonAccent = MaterialTheme.colorScheme.tertiary
+    val moon = daylight.moon
+
+    CirrusCard(
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Daylight", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    daylight.length,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = accent,
+                )
+            }
+
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(96.dp)
+            ) {
+                val inset = 16.dp.toPx()
+                val left = Offset(inset, size.height * 0.75f)
+                val right = Offset(size.width - inset, left.y)
+                val control = Offset(size.width / 2f, left.y - 2f * (size.height * 0.6f))
+                val stroke = 3.dp.toPx()
+
+                drawLine(
+                    color = track,
+                    start = Offset(0f, left.y),
+                    end = Offset(size.width, left.y),
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)),
+                )
+
+                val full = Path().apply {
+                    moveTo(left.x, left.y)
+                    quadraticTo(control.x, control.y, right.x, right.y)
+                }
+                drawPath(full, track, style = Stroke(stroke, cap = StrokeCap.Round))
+
+                val t = daylight.progress
+                val mid = Offset(
+                    left.x + (control.x - left.x) * t,
+                    left.y + (control.y - left.y) * t,
+                )
+                val end = Offset(
+                    (1 - t) * (1 - t) * left.x + 2 * (1 - t) * t * control.x + t * t * right.x,
+                    (1 - t) * (1 - t) * left.y + 2 * (1 - t) * t * control.y + t * t * right.y,
+                )
+                val done = Path().apply {
+                    moveTo(left.x, left.y)
+                    quadraticTo(mid.x, mid.y, end.x, end.y)
+                }
+                drawPath(done, accent, style = Stroke(stroke, cap = StrokeCap.Round))
+                drawCircle(accent, radius = 6.dp.toPx(), center = end)
+
+                if (moon != null) {
+                    val moonControl = Offset(control.x, left.y - 2f * (size.height * 0.35f))
+                    val moonArc = Path().apply {
+                        moveTo(left.x, left.y)
+                        quadraticTo(moonControl.x, moonControl.y, right.x, right.y)
+                    }
+                    drawPath(
+                        moonArc,
+                        track,
+                        style = Stroke(
+                            2.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 10f)),
+                        ),
+                    )
+                    moon.progress?.let { m ->
+                        val point = Offset(
+                            (1 - m) * (1 - m) * left.x + 2 * (1 - m) * m * moonControl.x + m * m * right.x,
+                            (1 - m) * (1 - m) * left.y + 2 * (1 - m) * m * moonControl.y + m * m * right.y,
+                        )
+                        drawCircle(moonAccent, radius = 5.dp.toPx(), center = point)
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column {
+                    Text(
+                        "Sunrise",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        daylight.sunrise,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        "Sunset",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        daylight.sunset,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+
+            if (moon != null) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Moon", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "${moon.phase} · ${moon.illumination}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = moonAccent,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column {
+                        Text(
+                            "Moonrise",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            moon.moonrise,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            "Moonset",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            moon.moonset,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun DaylightCardPreview() {
+    CirrusTheme {
+        DaylightCard(
+            DaylightUi(
+                "7:09 AM", "4:51 PM", "9h 42m", 0.7f,
+                MoonUi("Waxing Crescent", "43%", "9:53 AM", "4:52 PM", 0.5f),
+            ),
+            Modifier.padding(16.dp),
+        )
     }
 }
 
@@ -288,10 +654,9 @@ fun TodayCard(
     isDay: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    CirrusCard(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer),
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
     ) {
         Row(
             modifier = Modifier
@@ -342,14 +707,48 @@ private fun TodayScreenPreview() {
         HourUi(4, "5 PM", "17°", 30, 1063, false),
     )
     val days = listOf(
-        DayUi(1, "Today", "Coastal mist", 1030, 45, "18°", "11°", "Gusts 44 km/h · UV 3 · Humidity 78%"),
-        DayUi(2, "Tomorrow", "Partly cloudy", 1003, 15, "19°", "10°", "Gusts 20 km/h · UV 4 · Humidity 70%"),
+        DayUi(
+            1,
+            "Today",
+            "Coastal mist",
+            1030,
+            45,
+            "18°",
+            "11°",
+            "Gusts 44 km/h · UV 3 · Humidity 78%"
+        ),
+        DayUi(
+            2,
+            "Tomorrow",
+            "Partly cloudy",
+            1003,
+            15,
+            "19°",
+            "10°",
+            "Gusts 20 km/h · UV 4 · Humidity 70%"
+        ),
         DayUi(3, "Tuesday", "Clear", 1000, 5, "21°", "11°", "Gusts 15 km/h · UV 5 · Humidity 60%"),
     )
     CirrusTheme {
         TodayScreen(
             state = TodayUiState.Success(
-                TodayContent(HeroUi("16°", "Coastal mist", "14° · 18° / 11°", 1030, true), hours, days)
+                TodayContent(
+                    HeroUi("16°", "Coastal mist", "14° · 18° / 11°", 1030, true),
+                    hours,
+                    days,
+                    StatsUi(
+                        "12 km/h",
+                        "Gusts 20 km/h",
+                        "NW",
+                        "4",
+                        "Moderate",
+                        4f / 11f,
+                        "70%",
+                        "8°",
+                        "1013 hPa",
+                        "10 km"
+                    ),
+                )
             ),
             onRetry = {},
             contentPadding = PaddingValues(0.dp),
