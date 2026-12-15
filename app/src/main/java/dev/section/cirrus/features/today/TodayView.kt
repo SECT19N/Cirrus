@@ -26,7 +26,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -74,13 +79,21 @@ fun TodayView(
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    TodayScreen(state = state, onRetry = viewModel::refresh, contentPadding = contentPadding)
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    TodayScreen(
+        state = state,
+        isRefreshing = isRefreshing,
+        onRetry = viewModel::refresh,
+        contentPadding = contentPadding,
+    )
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TodayScreen(
     state: TodayUiState,
     onRetry: () -> Unit,
+    isRefreshing: Boolean = false,
     contentPadding: PaddingValues,
 ) {
     Box(
@@ -88,8 +101,9 @@ fun TodayScreen(
             .fillMaxSize()
             .padding(contentPadding),
     ) {
+        val pullState = rememberPullToRefreshState()
         when (state) {
-            TodayUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+            TodayUiState.Loading -> CircularWavyProgressIndicator(Modifier.align(Alignment.Center))
 
             is TodayUiState.Error -> Column(
                 modifier = Modifier
@@ -106,7 +120,20 @@ fun TodayScreen(
                 Button(onClick = onRetry) { Text("Retry") }
             }
 
-            is TodayUiState.Success -> Column(
+            is TodayUiState.Success -> PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = onRetry,
+                modifier = Modifier.fillMaxSize(),
+                indicator = {
+                    PullToRefreshDefaults.LoadingIndicator(
+                        state = pullState,
+                        isRefreshing = isRefreshing,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                },
+                state = pullState,
+            ) {
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
@@ -126,6 +153,7 @@ fun TodayScreen(
                 ForecastSection(state.content.days)
                 StatsSection(state.content.stats)
                 state.content.daylight?.let { DaylightCard(it) }
+            }
             }
         }
     }

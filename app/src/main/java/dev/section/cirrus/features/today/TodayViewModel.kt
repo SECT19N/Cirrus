@@ -22,6 +22,9 @@ class TodayViewModel @Inject constructor(
     private val _state = MutableStateFlow<TodayUiState>(TodayUiState.Loading)
     val state: StateFlow<TodayUiState> = _state.asStateFlow()
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
     init {
         refresh()
     }
@@ -30,12 +33,17 @@ class TodayViewModel @Inject constructor(
         if (_state.value !is TodayUiState.Success) _state.value = TodayUiState.Loading
 
         viewModelScope.launch {
-            repository.getForecast(DEFAULT_QUERY)
-                .onSuccess { _state.value = TodayUiState.Success(it.toTodayContent()) }
-                .onFailure {
-                    if (_state.value !is TodayUiState.Success) _state.value =
-                        TodayUiState.Error(it.toMessage())
-                }
+            _isRefreshing.value = true
+            try {
+                repository.getForecast(DEFAULT_QUERY)
+                    .onSuccess { _state.value = TodayUiState.Success(it.toTodayContent()) }
+                    .onFailure {
+                        if (_state.value !is TodayUiState.Success) _state.value =
+                            TodayUiState.Error(it.toMessage())
+                    }
+            } finally {
+                _isRefreshing.value = false
+            }
         }
     }
 
