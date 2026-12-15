@@ -41,18 +41,18 @@ class TodayMapperTest {
     }
 
     @Test
+    fun midnightHoursCarryADayLabel() {
+        val hours = forecast.toTodayContent().hours
+        assertEquals(listOf(null, null, "Fri", "Sat"), hours.map { it.dayLabel })
+    }
+
+    @Test
     fun daysAreLabelledAndSummarised() {
         val days = forecast.toTodayContent().days
         assertEquals(listOf("Today", "Tomorrow"), days.take(2).map { it.label })
         assertEquals("Saturday", days[2].label)
         assertEquals("Gusts 46 km/h · UV 0 · Humidity 83%", days[0].details)
         assertEquals(71, days[0].rainChance)
-    }
-
-    @Test
-    fun midnightHoursCarryADayLabel() {
-        val hours = forecast.toTodayContent().hours
-        assertEquals(listOf(null, null, "Fri", "Sat"), hours.map { it.dayLabel })
     }
 
     @Test
