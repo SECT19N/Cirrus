@@ -1,5 +1,6 @@
 package dev.section.cirrus.features.today
 
+import android.text.format.DateUtils
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -26,17 +27,25 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,9 +73,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.section.cirrus.ui.CirrusCard
 import dev.section.cirrus.ui.WeatherIcon
+import dev.section.cirrus.ui.cardPadding
 import dev.section.cirrus.ui.icons.air
 import dev.section.cirrus.ui.icons.cirrusWeatherIcon
+import dev.section.cirrus.ui.sectionGap
 import dev.section.cirrus.ui.theme.CirrusTheme
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 @Composable
 fun TodayView(
@@ -74,13 +87,25 @@ fun TodayView(
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    TodayScreen(state = state, onRetry = viewModel::refresh, contentPadding = contentPadding)
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    TodayScreen(
+        state = state,
+        isRefreshing = isRefreshing,
+        onRetry = { viewModel.refresh() },
+        onRefresh = { viewModel.refresh(userInitiated = true) },
+        errors = viewModel.errors,
+        contentPadding = contentPadding,
+    )
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TodayScreen(
     state: TodayUiState,
     onRetry: () -> Unit,
+    onRefresh: () -> Unit = onRetry,
+    errors: Flow<String> = emptyFlow(),
+    isRefreshing: Boolean = false,
     contentPadding: PaddingValues,
 ) {
     Box(
@@ -88,8 +113,16 @@ fun TodayScreen(
             .fillMaxSize()
             .padding(contentPadding),
     ) {
+        val pullState = rememberPullToRefreshState()
+        val snackbarHost = remember { SnackbarHostState() }
+        LaunchedEffect(errors) {
+            errors.collect { message ->
+                snackbarHost.currentSnackbarData?.dismiss()
+                snackbarHost.showSnackbar(message)
+            }
+        }
         when (state) {
-            TodayUiState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+            TodayUiState.Loading -> LoadingIndicator(Modifier.align(Alignment.Center))
 
             is TodayUiState.Error -> Column(
                 modifier = Modifier
@@ -106,28 +139,49 @@ fun TodayScreen(
                 Button(onClick = onRetry) { Text("Retry") }
             }
 
-            is TodayUiState.Success -> Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+            is TodayUiState.Success -> PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize(),
+                indicator = {
+                    PullToRefreshDefaults.LoadingIndicator(
+                        state = pullState,
+                        isRefreshing = isRefreshing,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                },
+                state = pullState,
             ) {
-                val hero = state.content.hero
-                TodayCard(
-                    temp = hero.temp,
-                    state = hero.condition,
-                    feels = hero.feels,
-                    code = hero.code,
-                    isDay = hero.isDay,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                HourlyCard(state.content.hours)
-                ForecastSection(state.content.days)
-                StatsSection(state.content.stats)
-                state.content.daylight?.let { DaylightCard(it) }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(sectionGap()),
+                ) {
+                    val hero = state.content.hero
+                    TodayCard(
+                        temp = hero.temp,
+                        state = hero.condition,
+                        feels = hero.feels,
+                        code = hero.code,
+                        isDay = hero.isDay,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    state.content.updatedAt?.let { UpdatedLabel(it) }
+                    HourlyCard(state.content.hours)
+                    ForecastSection(state.content.days)
+                    StatsSection(state.content.stats)
+                    state.content.daylight?.let { DaylightCard(it) }
+                }
             }
         }
+        SnackbarHost(
+            hostState = snackbarHost,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp),
+        )
     }
 }
 
@@ -141,6 +195,21 @@ data class DayUi(
     val low: String,
     val details: String,
 )
+
+@Composable
+fun UpdatedLabel(updatedAt: Long, modifier: Modifier = Modifier) {
+    val label = DateUtils.getRelativeTimeSpanString(
+        updatedAt,
+        System.currentTimeMillis(),
+        DateUtils.MINUTE_IN_MILLIS,
+    )
+    Text(
+        "Updated $label",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(horizontal = 4.dp),
+    )
+}
 
 @Composable
 fun ForecastSection(
@@ -246,7 +315,10 @@ fun StatsSection(stats: StatsUi) {
                         progress = { stats.uvFraction },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp),
+                            .padding(top = 8.dp)
+                            .height(12.dp),
+                        strokeCap = StrokeCap.Round,
+                        gapSize = 2.dp,
                     )
                 }
             },
@@ -311,7 +383,7 @@ fun StatTile(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(cardPadding()),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
@@ -364,7 +436,7 @@ fun HourlyCard(
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(cardPadding()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Hourly", style = MaterialTheme.typography.titleMedium)
@@ -455,7 +527,7 @@ fun DaylightCard(
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(cardPadding()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -490,28 +562,6 @@ fun DaylightCard(
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)),
                 )
 
-                val full = Path().apply {
-                    moveTo(left.x, left.y)
-                    quadraticTo(control.x, control.y, right.x, right.y)
-                }
-                drawPath(full, track, style = Stroke(stroke, cap = StrokeCap.Round))
-
-                val t = daylight.progress
-                val mid = Offset(
-                    left.x + (control.x - left.x) * t,
-                    left.y + (control.y - left.y) * t,
-                )
-                val end = Offset(
-                    (1 - t) * (1 - t) * left.x + 2 * (1 - t) * t * control.x + t * t * right.x,
-                    (1 - t) * (1 - t) * left.y + 2 * (1 - t) * t * control.y + t * t * right.y,
-                )
-                val done = Path().apply {
-                    moveTo(left.x, left.y)
-                    quadraticTo(mid.x, mid.y, end.x, end.y)
-                }
-                drawPath(done, accent, style = Stroke(stroke, cap = StrokeCap.Round))
-                drawCircle(accent, radius = 6.dp.toPx(), center = end)
-
                 if (moon != null) {
                     val moonControl = Offset(control.x, left.y - 2f * (size.height * 0.35f))
                     val moonArc = Path().apply {
@@ -535,6 +585,28 @@ fun DaylightCard(
                         drawCircle(moonAccent, radius = 5.dp.toPx(), center = point)
                     }
                 }
+
+                val full = Path().apply {
+                    moveTo(left.x, left.y)
+                    quadraticTo(control.x, control.y, right.x, right.y)
+                }
+                drawPath(full, track, style = Stroke(stroke, cap = StrokeCap.Round))
+
+                val t = daylight.progress
+                val mid = Offset(
+                    left.x + (control.x - left.x) * t,
+                    left.y + (control.y - left.y) * t,
+                )
+                val end = Offset(
+                    (1 - t) * (1 - t) * left.x + 2 * (1 - t) * t * control.x + t * t * right.x,
+                    (1 - t) * (1 - t) * left.y + 2 * (1 - t) * t * control.y + t * t * right.y,
+                )
+                val done = Path().apply {
+                    moveTo(left.x, left.y)
+                    quadraticTo(mid.x, mid.y, end.x, end.y)
+                }
+                drawPath(done, accent, style = Stroke(stroke, cap = StrokeCap.Round))
+                drawCircle(accent, radius = 6.dp.toPx(), center = end)
             }
 
             Row(
@@ -661,7 +733,7 @@ fun TodayCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(cardPadding()),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {

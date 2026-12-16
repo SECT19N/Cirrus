@@ -18,4 +18,7 @@ interface CirrusRoute : NavKey {
 
     @Serializable
     data object Search : CirrusRoute
+
+    @Serializable
+    data object Appearance : CirrusRoute
 }

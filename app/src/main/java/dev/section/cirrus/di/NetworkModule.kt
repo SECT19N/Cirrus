@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.section.cirrus.BuildConfig
 import dev.section.cirrus.data.remote.WeatherApi
+import dev.section.cirrus.data.repository.ApiKeyRepository
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNamingStrategy
@@ -30,11 +31,11 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(): OkHttpClient {
+    fun provideOkHttpClient(apiKeys: ApiKeyRepository): OkHttpClient {
         val keyInterceptor = Interceptor { chain ->
             val request = chain.request()
             val url = request.url.newBuilder()
-                .addQueryParameter("key", BuildConfig.WEATHER_API_KEY)
+                .addQueryParameter("key", apiKeys.activeKey())
                 .build()
             chain.proceed(request.newBuilder().url(url).build())
         }

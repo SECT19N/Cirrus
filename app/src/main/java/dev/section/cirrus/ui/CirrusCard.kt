@@ -10,6 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.section.cirrus.ui.theme.LocalCardDensity
+import dev.section.cirrus.ui.theme.padding
+import dev.section.cirrus.ui.theme.sectionGap
 
 @Composable
 fun CirrusCard(
@@ -25,3 +28,9 @@ fun CirrusCard(
         content = content,
     )
 }
+
+@Composable
+fun cardPadding(): Dp = LocalCardDensity.current.padding
+
+@Composable
+fun sectionGap(): Dp = LocalCardDensity.current.sectionGap

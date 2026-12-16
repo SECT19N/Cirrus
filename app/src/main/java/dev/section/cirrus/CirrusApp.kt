@@ -12,7 +12,9 @@ import dev.section.cirrus.features.map.MapView
 import dev.section.cirrus.features.nav.CirrusFloatingNav
 import dev.section.cirrus.features.nav.CirrusRoute
 import dev.section.cirrus.features.search.SearchView
+import dev.section.cirrus.features.settings.SettingsDestination
 import dev.section.cirrus.features.settings.SettingsView
+import dev.section.cirrus.features.settings.appearance.AppearanceView
 import dev.section.cirrus.features.today.TodayView
 
 @Composable
@@ -22,7 +24,7 @@ fun CirrusApp() {
 
     Scaffold(
         bottomBar = {
-            if (currentRoute != CirrusRoute.Search) {
+            if (currentRoute != CirrusRoute.Search && currentRoute != CirrusRoute.Appearance) {
                 CirrusFloatingNav(
                     currentRoute = currentRoute,
                     onSelectRoute = { target ->
@@ -55,7 +57,20 @@ fun CirrusApp() {
                     EnvironmentView(contentPadding = innerPadding)
                 }
                 entry<CirrusRoute.Settings> {
-                    SettingsView(contentPadding = innerPadding)
+                    SettingsView(
+                        contentPadding = innerPadding,
+                        onOpen = { destination ->
+                            if (destination == SettingsDestination.Appearance) {
+                                backStack.add(CirrusRoute.Appearance)
+                            }
+                        },
+                    )
+                }
+                entry<CirrusRoute.Appearance> {
+                    AppearanceView(
+                        onBack = { backStack.removeLastOrNull() },
+                        contentPadding = innerPadding,
+                    )
                 }
                 entry<CirrusRoute.Search> {
                     SearchView(onBack = { backStack.removeLastOrNull() })
