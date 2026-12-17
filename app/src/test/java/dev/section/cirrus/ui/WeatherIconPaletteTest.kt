@@ -9,7 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WeatherIconPaletteTest {
-
     private fun contrast(a: Color, b: Color): Double {
         val l1 = a.luminance().toDouble()
         val l2 = b.luminance().toDouble()

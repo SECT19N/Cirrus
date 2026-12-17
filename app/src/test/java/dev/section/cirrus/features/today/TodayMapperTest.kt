@@ -8,7 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TodayMapperTest {
-
     private val forecast: ForecastDto =
         NetworkModule.provideJson().decodeFromString(ForecastDto.serializer(), SAMPLE)
 
