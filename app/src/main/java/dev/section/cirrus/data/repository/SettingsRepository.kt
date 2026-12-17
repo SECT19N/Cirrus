@@ -30,7 +30,9 @@ class SettingsRepository @Inject constructor(
 
     val appearance: Flow<AppearanceSettings> = dataStore.data.map { prefs ->
         AppearanceSettings(
-            themeMode = if (prefs[THEME_MODE] == LEGACY_AMOLED) ThemeMode.Dark else prefs[THEME_MODE].toEnum(ThemeMode.System),
+            themeMode = if (prefs[THEME_MODE] == LEGACY_AMOLED) ThemeMode.Dark else prefs[THEME_MODE].toEnum(
+                ThemeMode.System
+            ),
             amoled = prefs[AMOLED] ?: (prefs[THEME_MODE] == LEGACY_AMOLED),
             palette = prefs[PALETTE].toEnum(ColorPalette.Indigo),
             accentScheme = prefs[ACCENT_SCHEME].toEnum(AccentScheme.TonalSpot),
