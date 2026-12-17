@@ -29,9 +29,9 @@ fun CirrusTheme(
     val darkTheme = when (appearance.themeMode) {
         ThemeMode.System -> isSystemInDarkTheme()
         ThemeMode.Light -> false
-        ThemeMode.Amoled -> true
+        ThemeMode.Dark -> true
     }
-    val amoled = appearance.themeMode == ThemeMode.Amoled
+    val amoled = appearance.amoled && darkTheme
     val context = LocalContext.current
 
     val seeded = rememberDynamicColorScheme(

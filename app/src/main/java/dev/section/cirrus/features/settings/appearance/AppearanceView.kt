@@ -1,26 +1,34 @@
 package dev.section.cirrus.features.settings.appearance
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -41,11 +49,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
 import dev.section.cirrus.domain.model.AccentScheme
 import dev.section.cirrus.domain.model.CardDensity
 import dev.section.cirrus.domain.model.ColorPalette
@@ -55,6 +68,7 @@ import dev.section.cirrus.ui.icons.arrowBack
 import dev.section.cirrus.ui.icons.check
 import dev.section.cirrus.ui.theme.CirrusTheme
 import dev.section.cirrus.ui.theme.seed
+import dev.section.cirrus.ui.theme.style
 
 @Composable
 fun AppearanceView(
@@ -67,6 +81,7 @@ fun AppearanceView(
         state = state,
         onBack = onBack,
         onThemeMode = viewModel::setThemeMode,
+        onAmoled = viewModel::setAmoled,
         onPalette = viewModel::setPalette,
         onAccentScheme = viewModel::setAccentScheme,
         onDynamicColor = viewModel::setDynamicColor,
@@ -80,6 +95,7 @@ fun AppearanceScreen(
     state: AppearanceUiState,
     onBack: () -> Unit,
     onThemeMode: (ThemeMode) -> Unit,
+    onAmoled: (Boolean) -> Unit,
     onPalette: (ColorPalette) -> Unit,
     onAccentScheme: (AccentScheme) -> Unit,
     onDynamicColor: (Boolean) -> Unit,
@@ -116,6 +132,24 @@ fun AppearanceScreen(
             )
         }
 
+        val toggles = listOf(
+            ToggleItem(
+                title = "AMOLED dark",
+                supporting = null,
+                checked = settings.amoled,
+                enabled = settings.themeMode != ThemeMode.Light,
+                onChange = onAmoled,
+            ),
+            ToggleItem(
+                title = "Dynamic color",
+                supporting = if (state.dynamicColorSupported) null else "Android 12+",
+                checked = settings.dynamicColor && state.dynamicColorSupported,
+                enabled = state.dynamicColorSupported,
+                onChange = onDynamicColor,
+            ),
+        )
+        ToggleGroup(toggles)
+
         SectionCard(
             title = "Color palette",
             trailing = settings.palette.label,
@@ -123,14 +157,16 @@ fun AppearanceScreen(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ColorPalette.entries.forEach { palette ->
                     PaletteSwatch(
                         palette = palette,
+                        style = settings.accentScheme.style,
                         selected = palette == settings.palette,
                         enabled = seededEnabled,
                         onClick = { onPalette(palette) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -140,37 +176,11 @@ fun AppearanceScreen(
             title = "Accent scheme",
             modifier = Modifier.alpha(if (seededEnabled) 1f else 0.4f),
         ) {
-            AccentSchemeDropdown(
+            AccentSchemePicker(
                 selected = settings.accentScheme,
                 enabled = seededEnabled,
                 onSelect = onAccentScheme,
             )
-        }
-
-        CirrusCard(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Dynamic color", style = MaterialTheme.typography.titleMedium)
-                    if (!state.dynamicColorSupported) {
-                        Text(
-                            "Needs Android 12 or newer",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Switch(
-                    checked = settings.dynamicColor && state.dynamicColorSupported,
-                    onCheckedChange = onDynamicColor,
-                    enabled = state.dynamicColorSupported,
-                )
-            }
         }
 
         SectionCard(title = "Card density") {
@@ -245,43 +255,103 @@ private fun <T> ChoiceGroup(
     }
 }
 
+private data class ToggleItem(
+    val title: String,
+    val supporting: String?,
+    val checked: Boolean,
+    val enabled: Boolean,
+    val onChange: (Boolean) -> Unit,
+)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ToggleGroup(items: List<ToggleItem>) {
+    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        items.forEachIndexed { index, item ->
+            SegmentedListItem(
+                checked = item.checked,
+                onCheckedChange = item.onChange,
+                enabled = item.enabled,
+                shapes = ListItemDefaults.segmentedShapes(index = index, count = items.size),
+                colors = ListItemDefaults.segmentedColors(),
+                verticalAlignment = Alignment.CenterVertically,
+                supportingContent = item.supporting?.let { { Text(it) } },
+                trailingContent = {
+                    Switch(
+                        checked = item.checked,
+                        onCheckedChange = null,
+                        enabled = item.enabled,
+                    )
+                },
+            ) {
+                Text(item.title, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
 @Composable
 private fun PaletteSwatch(
     palette: ColorPalette,
+    style: PaletteStyle,
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val scheme = remember(palette, style, isDark) {
+        dynamicColorScheme(seedColor = palette.seed, isDark = isDark, style = style)
+    }
+    val corner by animateDpAsState(if (selected) 28.dp else 14.dp, label = "swatchCorner")
+    val shape = RoundedCornerShape(corner)
+
     Box(
-        modifier = Modifier
-            .size(width = 44.dp, height = 40.dp)
-            .then(
-                if (selected) Modifier.border(
-                    BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface),
-                    shape,
-                ) else Modifier
-            )
-            .padding(if (selected) 4.dp else 0.dp)
+        modifier = modifier
+            .aspectRatio(1f)
             .clip(shape)
-            .background(palette.seed)
+            .then(
+                if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, shape)
+                else Modifier
+            )
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) {
-            Icon(
-                check,
-                contentDescription = palette.label,
-                modifier = Modifier.size(18.dp),
-                tint = androidx.compose.ui.graphics.Color.White,
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(scheme.primary, size = Size(size.width / 2f, size.height))
+            drawRect(
+                scheme.tertiaryContainer,
+                topLeft = Offset(size.width / 2f, 0f),
+                size = Size(size.width / 2f, size.height / 2f),
             )
+            drawRect(
+                scheme.secondaryContainer,
+                topLeft = Offset(size.width / 2f, size.height / 2f),
+                size = Size(size.width / 2f, size.height / 2f),
+            )
+        }
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    check,
+                    contentDescription = palette.label,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AccentSchemeDropdown(
+private fun AccentSchemePicker(
     selected: AccentScheme,
     enabled: Boolean,
     onSelect: (AccentScheme) -> Unit,
@@ -301,9 +371,9 @@ private fun AccentSchemeDropdown(
             shape = RoundedCornerShape(24.dp),
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             colors = TextFieldDefaults.colors(
-                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
             ),
             modifier = Modifier
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
@@ -312,15 +382,14 @@ private fun AccentSchemeDropdown(
         DropdownMenu(
             expanded = expanded && enabled,
             onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(20.dp),
             modifier = Modifier.exposedDropdownSize(),
         ) {
             AccentScheme.entries.forEach { scheme ->
                 DropdownMenuItem(
-                    text = {
-                        Text(
-                            scheme.label,
-                            fontWeight = if (scheme == selected) FontWeight.Bold else FontWeight.Normal,
-                        )
+                    text = { Text(scheme.label) },
+                    trailingIcon = {
+                        if (scheme == selected) Icon(check, contentDescription = null, modifier = Modifier.size(18.dp))
                     },
                     onClick = {
                         onSelect(scheme)
@@ -340,6 +409,7 @@ private fun AppearanceScreenPreview() {
             state = AppearanceUiState(dynamicColorSupported = true),
             onBack = {},
             onThemeMode = {},
+            onAmoled = {},
             onPalette = {},
             onAccentScheme = {},
             onDynamicColor = {},

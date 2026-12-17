@@ -32,6 +32,7 @@ class AppearanceViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppearanceUiState())
 
     fun setThemeMode(value: ThemeMode) = launch { repository.setThemeMode(value) }
+    fun setAmoled(value: Boolean) = launch { repository.setAmoled(value) }
     fun setPalette(value: ColorPalette) = launch { repository.setPalette(value) }
     fun setAccentScheme(value: AccentScheme) = launch { repository.setAccentScheme(value) }
     fun setDynamicColor(value: Boolean) = launch { repository.setDynamicColor(value) }

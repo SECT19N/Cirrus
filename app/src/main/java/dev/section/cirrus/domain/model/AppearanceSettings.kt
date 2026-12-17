@@ -3,7 +3,7 @@ package dev.section.cirrus.domain.model
 enum class ThemeMode(val label: String) {
     System("System"),
     Light("Light"),
-    Amoled("AMOLED"),
+    Dark("Dark"),
 }
 
 enum class ColorPalette(val label: String) {
@@ -32,6 +32,7 @@ enum class CardDensity(val label: String) {
 
 data class AppearanceSettings(
     val themeMode: ThemeMode = ThemeMode.System,
+    val amoled: Boolean = false,
     val palette: ColorPalette = ColorPalette.Indigo,
     val accentScheme: AccentScheme = AccentScheme.TonalSpot,
     val dynamicColor: Boolean = false,

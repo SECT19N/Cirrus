@@ -30,7 +30,8 @@ class SettingsRepository @Inject constructor(
 
     val appearance: Flow<AppearanceSettings> = dataStore.data.map { prefs ->
         AppearanceSettings(
-            themeMode = prefs[THEME_MODE].toEnum(ThemeMode.System),
+            themeMode = if (prefs[THEME_MODE] == LEGACY_AMOLED) ThemeMode.Dark else prefs[THEME_MODE].toEnum(ThemeMode.System),
+            amoled = prefs[AMOLED] ?: (prefs[THEME_MODE] == LEGACY_AMOLED),
             palette = prefs[PALETTE].toEnum(ColorPalette.Indigo),
             accentScheme = prefs[ACCENT_SCHEME].toEnum(AccentScheme.TonalSpot),
             dynamicColor = prefs[DYNAMIC_COLOR] ?: false,
@@ -39,6 +40,8 @@ class SettingsRepository @Inject constructor(
     }
 
     suspend fun setThemeMode(value: ThemeMode) = dataStore.edit { it[THEME_MODE] = value.name }
+
+    suspend fun setAmoled(value: Boolean) = dataStore.edit { it[AMOLED] = value }
 
     suspend fun setPalette(value: ColorPalette) = dataStore.edit { it[PALETTE] = value.name }
 
@@ -53,6 +56,8 @@ class SettingsRepository @Inject constructor(
     private companion object {
         val LOCATION_QUERY = stringPreferencesKey("location_query")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        const val LEGACY_AMOLED = "Amoled"
+        val AMOLED = booleanPreferencesKey("amoled")
         val PALETTE = stringPreferencesKey("palette")
         val ACCENT_SCHEME = stringPreferencesKey("accent_scheme")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
