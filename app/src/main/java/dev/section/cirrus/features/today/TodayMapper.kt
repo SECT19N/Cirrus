@@ -9,18 +9,31 @@ import dev.section.cirrus.domain.format.asDuration
 import dev.section.cirrus.domain.format.asTemp
 import dev.section.cirrus.domain.format.isMidnight
 import dev.section.cirrus.domain.format.parseClock12h
-import dev.section.cirrus.domain.format.parseClock24h
 import dev.section.cirrus.domain.format.toHourLabel
 import dev.section.cirrus.domain.format.toWeekday
 import dev.section.cirrus.domain.format.toWeekdayShort
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.roundToInt
 
 private const val HOURS_SHOWN = 24
 private const val UV_SCALE_MAX = 11f
 private const val MINUTES_PER_DAY = 24 * 60
 
-fun ForecastDto.toTodayContent(): TodayContent {
+fun ForecastDto.toTodayContent(nowEpochSeconds: Long = location.localtimeEpoch): TodayContent {
+    val zone = TimeZone.getTimeZone(location.tzId)
+    val localNow = Calendar.getInstance(zone, Locale.US)
+        .apply { timeInMillis = nowEpochSeconds * 1000 }
+    val todayDate = localNow.toIsoDate()
+    val tomorrowDate = (localNow.clone() as Calendar)
+        .apply { add(Calendar.DAY_OF_MONTH, 1) }
+        .toIsoDate()
+    val minutesNow = localNow.get(Calendar.HOUR_OF_DAY) * 60 + localNow.get(Calendar.MINUTE)
+
     val days = forecast.forecastDay
+        .filter { it.date >= todayDate }
+        .ifEmpty { forecast.forecastDay.takeLast(1) }
     val today = days.first().day
 
     val hero = HeroUi(
@@ -33,7 +46,7 @@ fun ForecastDto.toTodayContent(): TodayContent {
 
     val allHours = days.flatMap { it.hour }
     val currentIndex =
-        allHours.indexOfLast { it.timeEpoch <= location.localtimeEpoch }.coerceAtLeast(0)
+        allHours.indexOfLast { it.timeEpoch <= nowEpochSeconds }.coerceAtLeast(0)
     val hours = allHours.drop(currentIndex).take(HOURS_SHOWN).mapIndexed { index, hour ->
         HourUi(
             epoch = hour.timeEpoch,
@@ -50,21 +63,32 @@ fun ForecastDto.toTodayContent(): TodayContent {
     return TodayContent(
         hero = hero,
         hours = hours,
-        days = days.mapIndexed { index, day -> day.toDayUi(index) },
+        days = days.map { day ->
+            val label = when (day.date) {
+                todayDate -> "Today"
+                tomorrowDate -> "Tomorrow"
+                else -> day.dateEpoch.toWeekday()
+            }
+            day.toDayUi(label)
+        },
         stats = current.toStatsUi(),
-        daylight = days.first().astro.toDaylightUi(location.localtime),
+        daylight = days.first().astro.toDaylightUi(minutesNow),
     )
 }
 
-private fun ForecastDayDto.toDayUi(index: Int): DayUi {
+private fun Calendar.toIsoDate(): String = String.format(
+    Locale.US,
+    "%04d-%02d-%02d",
+    get(Calendar.YEAR),
+    get(Calendar.MONTH) + 1,
+    get(Calendar.DAY_OF_MONTH),
+)
+
+private fun ForecastDayDto.toDayUi(label: String): DayUi {
     val gusts = hour.maxOf { it.gustKph }.roundToInt()
     return DayUi(
         epoch = dateEpoch,
-        label = when (index) {
-            0 -> "Today"
-            1 -> "Tomorrow"
-            else -> dateEpoch.toWeekday()
-        },
+        label = label,
         condition = day.condition.text,
         code = day.condition.code,
         rainChance = day.dailyChanceOfRain,
@@ -95,12 +119,11 @@ private fun Double.toUvLevel(): String = when (roundToInt()) {
     else -> "Extreme"
 }
 
-private fun AstroDto.toDaylightUi(localTime: String): DaylightUi? {
+private fun AstroDto.toDaylightUi(now: Int): DaylightUi? {
     val rise = sunrise.parseClock12h() ?: return null
     val set = sunset.parseClock12h() ?: return null
     val span = set - rise
     if (span <= 0) return null
-    val now = localTime.substringAfter(' ').parseClock24h() ?: return null
     return DaylightUi(
         sunrise = sunrise.asClockLabel(),
         sunset = sunset.asClockLabel(),

@@ -69,8 +69,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import dev.section.cirrus.ui.CirrusCard
 import dev.section.cirrus.ui.WeatherIcon
 import dev.section.cirrus.ui.cardPadding
@@ -88,6 +91,12 @@ fun TodayView(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(viewModel, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.observeSystem()
+        }
+    }
     TodayScreen(
         state = state,
         isRefreshing = isRefreshing,
@@ -168,7 +177,7 @@ fun TodayScreen(
                         isDay = hero.isDay,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    state.content.updatedAt?.let { UpdatedLabel(it) }
+                    state.content.updatedAt?.let { UpdatedLabel(it, state.content.now) }
                     HourlyCard(state.content.hours)
                     ForecastSection(state.content.days)
                     StatsSection(state.content.stats)
@@ -197,10 +206,10 @@ data class DayUi(
 )
 
 @Composable
-fun UpdatedLabel(updatedAt: Long, modifier: Modifier = Modifier) {
+fun UpdatedLabel(updatedAt: Long, now: Long, modifier: Modifier = Modifier) {
     val label = DateUtils.getRelativeTimeSpanString(
         updatedAt,
-        System.currentTimeMillis(),
+        now,
         DateUtils.MINUTE_IN_MILLIS,
     )
     Text(

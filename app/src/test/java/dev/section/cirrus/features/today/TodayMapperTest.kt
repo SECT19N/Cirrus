@@ -71,6 +71,20 @@ class TodayMapperTest {
         assertEquals("4:52 PM", moon.moonset)
     }
 
+    @Test
+    fun laterTimeAdvancesTheCurrentHourAndDaylight() {
+        val content = forecast.toTodayContent(forecast.location.localtimeEpoch + 3600)
+        assertEquals("3 PM", content.hours.first().time)
+        assertEquals(0.9286f, content.daylight!!.progress, 0.001f)
+    }
+
+    @Test
+    fun pastDaysAreDroppedAfterMidnight() {
+        val content = forecast.toTodayContent(forecast.location.localtimeEpoch + 24 * 3600)
+        assertEquals(listOf("Today", "Tomorrow"), content.days.map { it.label })
+        assertEquals("12 AM", content.hours.first().time)
+    }
+
     private companion object {
         val SAMPLE = """
 {

@@ -44,6 +44,7 @@ data class TodayContent(
     val stats: StatsUi,
     val daylight: DaylightUi? = null,
     val updatedAt: Long? = null,
+    val now: Long = 0,
 )
 
 sealed interface TodayUiState {
