@@ -117,11 +117,7 @@ fun TodayScreen(
     isRefreshing: Boolean = false,
     contentPadding: PaddingValues,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(contentPadding),
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         val pullState = rememberPullToRefreshState()
         val snackbarHost = remember { SnackbarHostState() }
         LaunchedEffect(errors) {
@@ -131,11 +127,16 @@ fun TodayScreen(
             }
         }
         when (state) {
-            TodayUiState.Loading -> LoadingIndicator(Modifier.align(Alignment.Center))
+            TodayUiState.Loading -> LoadingIndicator(
+                Modifier
+                    .align(Alignment.Center)
+                    .padding(contentPadding)
+            )
 
             is TodayUiState.Error -> Column(
                 modifier = Modifier
                     .align(Alignment.Center)
+                    .padding(contentPadding)
                     .padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -156,7 +157,9 @@ fun TodayScreen(
                     PullToRefreshDefaults.LoadingIndicator(
                         state = pullState,
                         isRefreshing = isRefreshing,
-                        modifier = Modifier.align(Alignment.TopCenter),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = contentPadding.calculateTopPadding()),
                     )
                 },
                 state = pullState,
@@ -165,6 +168,7 @@ fun TodayScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
+                        .padding(contentPadding)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(sectionGap()),
                 ) {
@@ -189,6 +193,7 @@ fun TodayScreen(
             hostState = snackbarHost,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .padding(contentPadding)
                 .padding(16.dp),
         )
     }
